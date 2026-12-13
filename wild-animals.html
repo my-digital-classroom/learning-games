@@ -126,6 +126,22 @@
 @media (orientation:landscape) and (max-height:600px) and (max-width:1000px){
  .deck-area.completed .completion{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
 }
+
+/* Settings pop-up: does not affect the size or position of the game */
+.top-actions #settingsBtn[aria-expanded="true"]{position:relative;z-index:2102}
+@media (max-width:700px) and (orientation:portrait){.top-actions #settingsBtn[aria-expanded="true"]{position:absolute}}
+@media (orientation:landscape) and (max-height:600px) and (max-width:1000px){.top-actions #settingsBtn[aria-expanded="true"]{position:absolute}}
+.settings-overlay{position:fixed;inset:0;background:rgba(5,20,13,.63);z-index:2100}
+.settings-panel{position:fixed!important;z-index:2101!important;top:50%;left:50%;transform:translate(-50%,-50%);width:min(92vw,480px)!important;max-width:480px!important;max-height:min(86dvh,680px);overflow-y:auto;margin:0!important;padding:22px!important;border:2px solid #8db99a;border-radius:20px;box-shadow:0 20px 70px rgba(0,0,0,.5);text-align:left}
+.settings-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.settings-heading strong{font-size:clamp(20px,3vw,26px)}
+.settings-close{background:#e8f4e8;color:#173c2b;min-width:48px;min-height:48px;padding:4px 12px;font-size:26px;line-height:1;border-radius:12px;flex-shrink:0}
+.settings-done{display:block;width:100%;margin-top:20px;background:#92d6ac;color:#153b29;min-height:50px;font-size:19px;border-radius:13px}
+.settings-panel select{min-height:48px;font-size:16px}
+.settings-panel .switch-row{min-height:48px}
+.settings-panel .switch-row input{width:24px;height:24px}
+@media(max-width:600px){.settings-panel{width:calc(100vw - 24px)!important;max-height:calc(100dvh - 28px);padding:16px!important;border-radius:16px}.settings-done{margin-top:12px}}
+@media(orientation:landscape) and (max-height:550px){.settings-panel{max-height:calc(100dvh - 16px);padding:12px 16px!important}.settings-heading{margin-bottom:4px}.settings-panel label{margin:5px 0 3px}.settings-done{margin-top:8px}}
 </style></head><body><main class="app" id="player">
   <header class="top">
     <h1>💬 Speaking Cards</h1>
@@ -137,13 +153,15 @@
       <button class="settings-button" id="settingsBtn" type="button" aria-label="Settings" aria-expanded="false">⚙ Settings</button>
     </div>
   </header>
-  <section class="settings-panel" id="settingsPanel" hidden>
-    <strong>⚙ Settings</strong>
+  <div class="settings-overlay" id="settingsOverlay" hidden></div>
+  <section class="settings-panel" id="settingsPanel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+    <div class="settings-heading"><strong id="settingsTitle">⚙ Settings</strong><button class="settings-close" id="settingsClose" type="button" aria-label="Close settings">×</button></div>
     <label for="voiceSelect" id="voiceLabel">Pronunciation voice</label>
     <select id="voiceSelect"><option>Loading voices...</option></select>
     <div class="voice-info" id="currentVoice">Current voice: Checking...</div>
     <div class="voice-info warning" id="voiceWarning" role="status"></div>
     <label class="switch-row"><input id="ipaToggle" type="checkbox">Show IPA transcription</label>
+    <button class="settings-done" id="settingsDone" type="button">✓ Done</button>
   </section>
   <div class="modes" role="group" aria-label="Learning mode">
     <button class="mode active" id="learningBtn" type="button" aria-pressed="true">🟢 Learning</button>
@@ -333,7 +351,21 @@ function buildCredits(){const list=$("creditsList");list.replaceChildren();let c
  if(!count){const li=document.createElement("li");li.textContent="No image sources in this activity.";list.append(li);}
 }
 
-$("settingsBtn").addEventListener("click",()=>{const p=$("settingsPanel");p.hidden=!p.hidden;$("settingsBtn").setAttribute("aria-expanded",String(!p.hidden));if(!p.hidden)loadVoices();});
+/* Pop-up settings: all changes continue to apply immediately. */
+function openSettings(){
+ $("settingsOverlay").hidden=false;$("settingsPanel").hidden=false;
+ $("settingsBtn").setAttribute("aria-expanded","true");loadVoices();$("settingsClose").focus();
+}
+function closeSettings(){
+ if($("settingsPanel").hidden)return;
+ $("settingsPanel").hidden=true;$("settingsOverlay").hidden=true;
+ $("settingsBtn").setAttribute("aria-expanded","false");$("settingsBtn").focus();
+}
+$("settingsBtn").addEventListener("click",()=>$("settingsPanel").hidden?openSettings():closeSettings());
+$("settingsClose").addEventListener("click",closeSettings);
+$("settingsDone").addEventListener("click",closeSettings);
+$("settingsOverlay").addEventListener("click",closeSettings);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("settingsPanel").hidden){e.preventDefault();e.stopImmediatePropagation();closeSettings();}},true);
 $("ipaToggle").addEventListener("change",()=>{showIPA=$("ipaToggle").checked;renderCard();});
 $("voiceSelect").addEventListener("change",changeVoice);
 for(const name of ["learning","practice","reading"])$(name+"Btn").addEventListener("click",()=>setMode(name));

@@ -142,6 +142,17 @@
 .settings-panel .switch-row input{width:24px;height:24px}
 @media(max-width:600px){.settings-panel{width:calc(100vw - 24px)!important;max-height:calc(100dvh - 28px);padding:16px!important;border-radius:16px}.settings-done{margin-top:12px}}
 @media(orientation:landscape) and (max-height:550px){.settings-panel{max-height:calc(100dvh - 16px);padding:12px 16px!important}.settings-heading{margin-bottom:4px}.settings-panel label{margin:5px 0 3px}.settings-done{margin-top:8px}}
+
+/* Speech unavailable notice: compact, non-blocking and available offline. */
+.speech-notice{position:fixed;z-index:3200;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(94vw,480px);max-height:calc(100dvh - 24px);overflow-y:auto;background:#fffdf2;color:#173c2b;border:2px solid #92d6ac;border-radius:17px;box-shadow:0 12px 45px rgba(0,0,0,.4);padding:16px 16px 14px;text-align:left}
+.speech-notice[hidden]{display:none!important}
+.speech-notice-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.speech-notice-head strong{font-size:clamp(16px,2.4vw,20px);line-height:1.35}
+.speech-notice-close{background:#e2ece4;color:#173c2b;border-radius:10px;min-width:44px;min-height:44px;padding:4px 10px;font-size:26px;line-height:1;flex-shrink:0}
+.speech-notice p{font-size:clamp(14px,1.9vw,16px);line-height:1.5;margin:9px 0 12px}
+.speech-notice-copy{background:#92d6ac;color:#153b29;min-height:44px;width:100%;font-size:16px}
+.speech-notice-feedback{min-height:0;font-size:13px;margin-top:8px;color:#245a38}
+@media(max-width:600px){.speech-notice{padding:12px 13px;top:max(8px,env(safe-area-inset-top));width:calc(100vw - 20px)}}
 </style></head><body><main class="app" id="player">
   <header class="top">
     <h1>💬 Speaking Cards</h1>
@@ -209,6 +220,15 @@
   <footer class="footer">Learn • Practise • Speak • Have Fun!</footer>
 </main>
 <details class="credits" id="creditsBox"><summary>📷 Image credits</summary><p>Photographs and their source information, where provided by the activity author:</p><ul id="creditsList"></ul></details>
+
+
+<!-- Shown only when the browser does not support speech synthesis. -->
+<aside class="speech-notice" id="speechNotice" role="status" aria-label="Upozornenie na výslovnosť" hidden>
+  <div class="speech-notice-head"><strong>🔇 V tomto prehliadači nefunguje výslovnosť.</strong><button class="speech-notice-close" id="speechNoticeClose" type="button" aria-label="Zatvoriť upozornenie">×</button></div>
+  <p>Klikni na tri bodky ⋯ v pravom hornom rohu prehliadača a vyber možnosť <strong>Otvoriť v prehliadači</strong>. Odporúčame Google Chrome alebo Safari.</p>
+  <button class="speech-notice-copy" id="speechNoticeCopy" type="button">Kopírovať odkaz</button>
+  <div class="speech-notice-feedback" id="speechNoticeFeedback" aria-live="polite"></div>
+</aside>
 
 <script>"use strict";
 const $ = id => document.getElementById(id);
@@ -374,6 +394,31 @@ $("autoBtn").addEventListener("click",()=>{autoSpeak=!autoSpeak;$("autoBtn").cla
 $("fullscreenBtn").addEventListener("click",fullscreen);document.addEventListener("fullscreenchange",()=>{$("fullscreenBtn").textContent=document.fullscreenElement?"⛶ Exit Fullscreen":"⛶ Fullscreen";});
 document.addEventListener("keydown",e=>{if(["BUTTON","SELECT","INPUT","TEXTAREA"].includes(document.activeElement.tagName))return;if(e.key==="ArrowRight"&&!e.repeat){e.preventDefault();dealCard();}if(e.key==="ArrowLeft"&&!e.repeat){e.preventDefault();undo();}});
 
+
+/* Show only if speech synthesis itself is unsupported; never block gameplay. */
+function initSpeechUnsupportedNotice(){
+ if(speechSupported)return;
+ const notice=$("speechNotice");
+ notice.hidden=false;
+ $("speechNoticeClose").addEventListener("click",()=>{notice.hidden=true;});
+ $("speechNoticeCopy").addEventListener("click",async()=>{
+  const url=window.location.href;
+  const feedback=$("speechNoticeFeedback");
+  let copied=false;
+  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);copied=true;}}catch(e){}
+  if(!copied){
+   const field=document.createElement("textarea");field.value=url;field.readOnly=true;
+   field.style.cssText="position:fixed;left:-9999px;top:0;opacity:0";
+   document.body.appendChild(field);field.focus();field.select();
+   try{copied=document.execCommand("copy");}catch(e){}
+   field.remove();
+  }
+  if(copied){feedback.textContent="Odkaz bol skopírovaný.";}
+  else{feedback.textContent="Odkaz sa nepodarilo skopírovať. Skopíruj ho z panela adresy prehliadača.";}
+ });
+}
+
+initSpeechUnsupportedNotice();
 if(speechSupported){loadVoices();if("onvoiceschanged" in speechSynthesis)speechSynthesis.addEventListener("voiceschanged",loadVoices);setTimeout(loadVoices,1000);}
 else{$("autoBtn").disabled=true;autoSpeak=false;$ ("autoBtn").textContent="🔇 Auto Speak OFF";$("autoBtn").setAttribute("aria-pressed","false");}
 startRound(activity);
